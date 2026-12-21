@@ -1,0 +1,21 @@
+{
+ "size": 1024,
+ "metersPerPixel": 21.98351473600638,
+ "unit": 0.1,
+ "origin": [
+  527.0,
+  416.333
+ ],
+ "originLonLat": [
+  3.12389,
+  39.92869
+ ],
+ "floor": 247.9,
+ "facingDeg": 60,
+ "lighthouse": [
+  869.61,
+  248.81
+ ],
+ "source": "Terrain: Mapzen/AWS Terrain Tiles (terrarium, zoom 13)",
+ "note": "Int16 little-endian, decimetres, row 0 = north, column 0 = west"
+}
