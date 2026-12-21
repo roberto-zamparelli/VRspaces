@@ -76,4 +76,3 @@ renderer.setAnimationLoop(() => {
 });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 msg.textContent = 'Pronta. Sei sulla terrazza: davanti a te la penisola di Formentor.';
-window.__scene = { scene, camera, nav, house, renderer };
