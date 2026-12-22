@@ -1,6 +1,7 @@
 // Shared renderer, scene, camera rig and small helpers used by every module.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 export const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -23,8 +24,9 @@ export const rig = new THREE.Group();
 rig.add(camera);
 scene.add(rig);
 
-// Shared uniform for every animated shader.
-export const U = { time: { value: 0 } };
+// Shared uniforms for every animated shader: time, and wind strength (0 calm .. ~2 gale) from the weather.
+// amb: indoor ambient light colour, night: 0 by day .. 1 when the lamps are fully on.
+export const U = { time: { value: 0 }, wind: { value: 1 }, amb: { value: new THREE.Color(1, 1, 1) }, night: { value: 0 } };
 
 let seed = 7;
 export const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -32,11 +34,12 @@ export const v2 = (x, y) => new THREE.Vector2(x, y);
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
+// Smooth shading by default, so turned and rounded pieces look round.
 // Materials are cached by colour and options, so equal materials merge into one draw call.
 const matCache = new Map();
 export function M(color, o = {}) {
   const key = color + JSON.stringify(o, (k, v) => (v && v.isTexture ? v.uuid : v));
-  if (!matCache.has(key)) matCache.set(key, new THREE.MeshLambertMaterial({ color, flatShading: true, ...o }));
+  if (!matCache.has(key)) matCache.set(key, new THREE.MeshLambertMaterial({ color, flatShading: false, ...o }));
   return matCache.get(key);
 }
 
@@ -82,8 +85,10 @@ export class Builder {
     return this;
   }
   box(w, h, d, mat, x, y, z, o) { return this.geo(G.box(w, h, d), mat, x, y, z, o); }
+  // Box with rounded edges and corners (radius r).
+  rbox(w, h, d, r, mat, x, y, z, o) { return this.geo(G.rbox(w, h, d, r), mat, x, y, z, o); }
   cyl(rt, rb, h, seg, mat, x, y, z, o) { return this.geo(G.cyl(rt, rb, h, seg), mat, x, y, z, o); }
-  lathe(profile, mat, x, y, z, s = 1, o = {}) { return this.geo(G.lathe(profile, o.seg || 14), mat, x, y, z, { ...o, s }); }
+  lathe(profile, mat, x, y, z, s = 1, o = {}) { return this.geo(G.lathe(profile, o.seg || 22), mat, x, y, z, { ...o, s }); }
   // Merges everything collected so far into one mesh per material.
   flush({ cast = true, receive = true } = {}) {
     const out = [];
@@ -109,7 +114,24 @@ export const G = {
   sphere: (r, w = 10, h = 8) => cached(`s${r},${w},${h}`, () => new THREE.SphereGeometry(r, w, h)),
   ico: (r, d = 0) => cached(`i${r},${d}`, () => new THREE.IcosahedronGeometry(r, d)),
   plane: (w, h) => cached(`p${w},${h}`, () => new THREE.PlaneGeometry(w, h)),
+  rbox: (w, h, d, r) => cached(`r${w},${h},${d},${r}`, () => new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2 - 1e-3, h / 2 - 1e-3, d / 2 - 1e-3))),
+  // A box bent along x: its middle bulges by sag towards +z (chair backs, headboards, sofa backs).
+  bent: (w, h, d, sag) => cached(`n${w},${h},${d},${sag}`, () => {
+    const g = new THREE.BoxGeometry(w, h, d, 12, 1, 1);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { const u = (2 * p.getX(i)) / w; p.setZ(i, p.getZ(i) + sag * (1 - u * u)); }
+    g.computeVertexNormals();
+    return g;
+  }),
+  // Turned (lathe) leg of height 1 and max radius 1, scaled on use: sx = sz = radius, sy = height.
+  leg: (kind = 0) => cached(`leg${kind}`, () => new THREE.LatheGeometry([
+    [[0.55, 0], [0.8, 0.04], [0.6, 0.1], [0.85, 0.28], [0.95, 0.36], [0.6, 0.5], [0.75, 0.62], [0.55, 0.78], [0.9, 0.86], [1, 0.9], [1, 1], [0, 1]],
+    [[0.5, 0], [0.62, 0.03], [0.55, 0.06], [0.7, 0.45], [0.8, 0.75], [0.95, 0.85], [1, 0.9], [1, 1], [0, 1]],
+  ][kind].map(([r, h]) => v2(r, h)), 14)),
 };
+
+// Current conditions, written by the sky each frame: rain (mm/h), cover (0..1), night (lamps 0..1), dark (0 day .. 1 night).
+export const ENV = { rain: 0, cover: 0, night: 0, dark: 0 };
 
 // Things that move every frame register here: fn(t, dt).
 export const updaters = [];

@@ -1,7 +1,8 @@
 // Real-terrain landscape of the Formentor peninsula (Mallorca) around the house.
 // World axes: x = east, z = south, y = up; 1 unit = 1 m; y = 0 is the house floor.
 import * as THREE from 'three';
-import { scene, U, M, G, rnd, v2, clamp, smooth, updaters, HAZE, tex } from './core.js';
+import { scene, U, ENV, M, G, rnd, v2, clamp, smooth, updaters, tex } from './core.js';
+import { noPointLights } from './sky.js';
 
 // ---------- noise ----------
 const hash = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -33,41 +34,7 @@ export async function loadTerrain(base) {
   return { meta, elev, ext, floor: meta.floor };
 }
 
-// ---------- lights, sky, sea ----------
-// Morning sun from the south-east, so it shines into the sea-facing rooms.
-const SUN_AZ = 115, SUN_EL = 30;
-export const SUN = new THREE.Vector3(
-  Math.sin(THREE.MathUtils.degToRad(SUN_AZ)) * Math.cos(THREE.MathUtils.degToRad(SUN_EL)),
-  Math.sin(THREE.MathUtils.degToRad(SUN_EL)),
-  -Math.cos(THREE.MathUtils.degToRad(SUN_AZ)) * Math.cos(THREE.MathUtils.degToRad(SUN_EL))).normalize();
-
-export function addLights(center) {
-  scene.add(new THREE.HemisphereLight(0xdcecff, 0xb89a74, 1.35));
-  scene.add(new THREE.AmbientLight(0xfff1dd, 0.35));
-  const sun = new THREE.DirectionalLight(0xffe2b8, 2.7);
-  sun.target.position.copy(center);
-  sun.position.copy(SUN).multiplyScalar(60).add(center);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -25, right: 25, top: 25, bottom: -25, near: 1, far: 130 });
-  sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04;
-  scene.add(sun, sun.target);
-  return sun;
-}
-
-function addSky() {
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(30000, 32, 16), new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new THREE.Color(0x4f97d0) }, hor: { value: new THREE.Color(HAZE) } },
-    vertexShader: 'varying vec3 vP;void main(){vP=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: 'uniform vec3 top,hor;varying vec3 vP;void main(){float h=max(vP.y,0.);vec3 c=mix(hor,top,pow(smoothstep(0.,.45,h),.6));gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}'
-  }));
-  sky.renderOrder = -2; sky.frustumCulled = false; scene.add(sky);
-  const disk = new THREE.Mesh(new THREE.SphereGeometry(500, 20, 12), new THREE.MeshBasicMaterial({ color: 0xfff3cf, fog: false }));
-  disk.position.copy(SUN).multiplyScalar(28000); scene.add(disk);
-  return sky;
-}
-
+// ---------- sea ----------
 // Sea surface with animated ripples, sun glitter and turquoise shallows near the shore.
 function addSea(T) {
   const { meta, elev } = T, SEA_Y = -T.floor;
@@ -89,7 +56,7 @@ function addSea(T) {
   const mat = new THREE.ShaderMaterial({
     fog: true,
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
-      uTime: U.time, uSun: { value: SUN }, uMask: { value: maskTex },
+      uTime: U.time, uSun: { value: new THREE.Vector3(0, 1, 0) }, uGlint: { value: new THREE.Color(1, 0.92, 0.75) }, uWave: { value: 1 }, uFoam: { value: new THREE.Color(0.93, 0.97, 0.96) }, uMask: { value: maskTex },
       uMaskOrigin: { value: v2(x0, z0) }, uMaskSize: { value: R * step },
       deep: { value: new THREE.Color(0x0d4f78) }, shallow: { value: new THREE.Color(0x2fb3b4) }, skyc: { value: new THREE.Color(0xb7d3e6) },
     }]),
@@ -101,7 +68,7 @@ void main(){ vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; vec4 mvPosition
 }`,
     fragmentShader: `#include <common>
 #include <fog_pars_fragment>
-uniform float uTime; uniform vec3 uSun, deep, shallow, skyc; uniform sampler2D uMask; uniform vec2 uMaskOrigin; uniform float uMaskSize;
+uniform float uTime, uWave; uniform vec3 uSun, uGlint, uFoam, deep, shallow, skyc; uniform sampler2D uMask; uniform vec2 uMaskOrigin; uniform float uMaskSize;
 varying vec3 vW;
 vec2 wv(vec2 p, vec2 d, float k, float a, float s){ float ph = dot(p,d)*k + uTime*s; return d*(a*k*cos(ph)); }
 void main(){
@@ -109,7 +76,7 @@ void main(){
   float fade = 1.0/(1.0 + dist*dist/2500.0);
   vec2 g = wv(p, vec2(0.8,0.6), 0.25, 0.30, 1.2) + wv(p, vec2(-0.3,0.95), 0.41, 0.18, 1.6)
          + wv(p, vec2(0.95,-0.3), 0.9, 0.06, 2.4) + wv(p, vec2(-0.7,-0.7), 1.7, 0.025, 3.1);
-  vec2 G2 = g*fade + 0.015*vec2(sin(p.x*0.004+uTime*0.2), cos(p.y*0.005-uTime*0.15));
+  vec2 G2 = g*fade*uWave + 0.015*vec2(sin(p.x*0.004+uTime*0.2), cos(p.y*0.005-uTime*0.15));
   vec3 n = normalize(vec3(-G2.x, 1.0, -G2.y));
   vec3 V = normalize(cameraPosition - vW);
   float fres = pow(1.0 - max(dot(n, V), 0.0), 5.0);
@@ -117,8 +84,8 @@ void main(){
   vec3 water = mix(deep, shallow, smoothstep(0.05, 0.6, m));
   vec3 col = mix(water, skyc, 0.08 + 0.7*fres);
   vec3 R = reflect(-V, n);
-  col += vec3(1.0,0.92,0.75) * (pow(max(dot(R, uSun), 0.0), 220.0)*2.5 + pow(max(dot(R, uSun), 0.0), 18.0)*0.08);
-  col = mix(col, vec3(0.93,0.97,0.96), smoothstep(0.8, 1.0, m) * (0.35 + 0.2*sin(uTime*1.3 + p.x*0.3 + p.y*0.2)));
+  col += uGlint * (pow(max(dot(R, uSun), 0.0), 220.0)*2.5 + pow(max(dot(R, uSun), 0.0), 18.0)*0.08) * step(0.0, uSun.y);
+  col = mix(col, uFoam, smoothstep(0.8, 1.0, m) * (0.35 + 0.2*sin(uTime*1.3 + p.x*0.3 + p.y*0.2)));
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
   #include <fog_fragment>
@@ -127,7 +94,7 @@ void main(){
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(80000, 80000, 1, 1).rotateX(-Math.PI / 2), mat);
   sea.position.y = SEA_Y; sea.renderOrder = -1;
   scene.add(sea);
-  return sea;
+  return mat;
 }
 
 // ---------- terrain mesh ----------
@@ -196,6 +163,7 @@ function addTerrain(T, height, pad) {
     sh.vertexShader = 'varying float vWY;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWY = (modelMatrix * vec4(transformed, 1.0)).y;');
     sh.fragmentShader = 'uniform float uSea;\nvarying float vWY;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n if (vWY < uSea) discard;');
   };
+  noPointLights(tm);
   const mesh = new THREE.Mesh(g, tm);
   mesh.receiveShadow = true; mesh.frustumCulled = false;
   scene.add(mesh);
@@ -217,7 +185,7 @@ function treeGeometry() {
 // view: {origin, dir} in world space; trees that would rise into the view from the house are skipped.
 function addPines(height, pad, T, view) {
   const eyeY = 1.6, inView = (x, z, top) => { const px = x - view.origin.x, pz = z - view.origin.z, along = px * view.dir.x + pz * view.dir.z, lat = Math.abs(px * view.dir.z - pz * view.dir.x); return along > -8 && lat < along * 1.3 + 32 && top > eyeY - 4 - Math.max(along, 0) * 0.16; };
-  const geo = treeGeometry(), mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  const geo = treeGeometry(), mat = noPointLights(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
   const COUNT = 3200, im = new THREE.InstancedMesh(geo, mat, COUNT), d = new THREE.Object3D();
   let n = 0, tries = 0;
   while (n < COUNT && tries < 60000) {
@@ -236,7 +204,7 @@ function addPines(height, pad, T, view) {
   scene.add(im);
   // Low maquis shrubs and pale rocks close to the house.
   const shrubG = new THREE.IcosahedronGeometry(1, 0).scale(1, 0.6, 1), SH = 6000;
-  const shrubs = new THREE.InstancedMesh(shrubG, new THREE.MeshLambertMaterial({ flatShading: true }), SH), c = new THREE.Color();
+  const shrubs = new THREE.InstancedMesh(shrubG, noPointLights(new THREE.MeshLambertMaterial({ flatShading: true })), SH), c = new THREE.Color();
   n = 0; tries = 0;
   while (n < SH && tries < 40000) {
     tries++;
@@ -252,6 +220,7 @@ function addPines(height, pad, T, view) {
 }
 
 // ---------- animated extras ----------
+const mastLight = new THREE.MeshBasicMaterial({ color: 0xfff4d6, fog: false });
 function boat() {
   const b = new THREE.Group();
   const hull = new THREE.Mesh(new THREE.ExtrudeGeometry(new THREE.Shape([v2(-3, 0.8), v2(3.4, 0.8), v2(2.4, 0), v2(-2.6, 0)]), { depth: 1.6, bevelEnabled: false }), M(0xf4f1ea));
@@ -261,6 +230,7 @@ function boat() {
   const sm = M(0xfffdf6, { side: THREE.DoubleSide });
   b.add(new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([v2(0.45, 1.2), v2(0.45, 7.6), v2(3.6, 1.4)])), sm));
   b.add(new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([v2(0.15, 1.3), v2(0.15, 7.0), v2(-2.7, 1.2)])), sm));
+  const light = new THREE.Mesh(G.sphere(0.12, 8, 6), mastLight); light.position.set(0.3, 7.9, 0); b.add(light);
   b.scale.setScalar(2); scene.add(b); return b;
 }
 function addBoats(T) {
@@ -274,23 +244,13 @@ function addBoats(T) {
     if (ok) boats.push({ b: boat(), x, z, dx, dz, L, s: rnd() * 2 - 1, sp: (2 + rnd() * 2) / L, dir: 1 });
   }
   updaters.push((t, dt) => {
+    mastLight.visible = ENV.dark > 0.5;
     for (const o of boats) {
       o.s += o.sp * o.dir * dt; if (Math.abs(o.s) > 1) o.dir *= -1;
       o.b.position.set(o.x + o.dx * o.L * o.s, SEA_Y + 0.1 + Math.sin(t * 0.8 + o.x) * 0.15, o.z + o.dz * o.L * o.s);
       o.b.rotation.set(Math.sin(t * 0.7 + o.z) * 0.05, Math.atan2(-o.dz * o.dir, o.dx * o.dir), Math.sin(t * 0.9) * 0.04);
     }
   });
-}
-function addClouds() {
-  const cm = M(0xffffff, { emissive: 0x8a8a8a }), cg = G.ico(1, 0), clouds = [];
-  for (let i = 0; i < 14; i++) {
-    const g = new THREE.Group();
-    for (let k = 0; k < 6; k++) { const p = new THREE.Mesh(cg, cm); const r = 140 + rnd() * 220; p.scale.set(r, r * 0.45, r); p.position.set(k * 220 - 600 + rnd() * 100, rnd() * 80, rnd() * 200); g.add(p); }
-    const a = rnd() * Math.PI * 2, d = 6000 + rnd() * 12000;
-    g.position.set(Math.cos(a) * d, 1300 + rnd() * 900, Math.sin(a) * d);
-    scene.add(g); clouds.push(g);
-  }
-  updaters.push((t, dt) => { for (const g of clouds) { g.position.x += 6 * dt; if (g.position.x > 20000) g.position.x = -20000; } });
 }
 function addLighthouse(T) {
   const { meta } = T, x = (meta.lighthouse[0] - meta.origin[0]) * meta.metersPerPixel, z = (meta.lighthouse[1] - meta.origin[1]) * meta.metersPerPixel;
@@ -303,7 +263,8 @@ function addLighthouse(T) {
   add(G.cyl(1.6, 1.6, 2.6, 12), lamp, 21.8);
   add(new THREE.ConeGeometry(2.2, 2.2, 12), M(0x9b2d20), 24.2);
   lh.scale.setScalar(1.6); scene.add(lh);
-  updaters.push(t => lamp.color.setScalar(0.75 + 0.25 * Math.sin(t * 3)));
+  // the lamp turns at night: a flash every few seconds
+  updaters.push(t => { const on = ENV.dark; lamp.color.setRGB(1, 0.95, 0.7).multiplyScalar(0.45 + 0.55 * (1 - on) + on * (0.2 + 1.2 * Math.pow(Math.max(0, Math.sin(t * 1.2)), 12))); });
 }
 
 // Gulls circling in front of the house; parent is the house group (house-local coordinates).
@@ -324,6 +285,9 @@ function addGulls(parent) {
     gulls.push({ o, wr, wl, cx: -20 + rnd() * 40, cy: -10 + rnd() * 25, cz: 25 + rnd() * 50, R: 8 + rnd() * 15, a: rnd() * 6.28, sp: (rnd() < 0.5 ? -1 : 1) * (6 + rnd() * 3), ph: rnd() * 6.28 });
   }
   updaters.push((t, dt) => {
+    const flying = ENV.dark < 0.55 && ENV.rain < 3;
+    for (const g of gulls) g.o.visible = flying;
+    if (!flying) return;
     for (const g of gulls) {
       g.a += g.sp / g.R * dt;
       const P = a => tmp.set(g.cx + Math.cos(a) * g.R, g.cy + Math.sin(a * 2 + g.ph) * 1.5, g.cz + Math.sin(a) * g.R * 0.7);
@@ -337,13 +301,11 @@ function addGulls(parent) {
 
 export function buildLandscape(T, pad, house, view) {
   const height = makeHeight(T, pad);
-  addSky();
-  addSea(T);
+  const sea = addSea(T);
   addTerrain(T, height, pad);
   addPines(height, pad, T, view);
   addBoats(T);
-  addClouds();
   addLighthouse(T);
   addGulls(house);
-  return height;
+  return { height, sea };
 }

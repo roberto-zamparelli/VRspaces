@@ -5,7 +5,8 @@ import * as T from '../textures.js';
 import { mat, jar, bowl, lemons, pottedPlant, painting, lantern, rugAt, chair, table, plateAt, books } from './kit.js';
 import { CEIL, ROOMS } from './shell.js';
 
-const hoodGeo = new THREE.CylinderGeometry(0.55, 1.05, 1.0, 4).rotateY(Math.PI / 4);
+// Plaster hood: a bell that flares out over the range.
+const hoodGeo = new THREE.LatheGeometry([[1.0, 0], [0.98, 0.06], [0.86, 0.22], [0.68, 0.45], [0.55, 0.72], [0.5, 1.0]].map(([r, h]) => new THREE.Vector2(r, h - 0.5)), 32);
 const rush = M(0xc9ae6a), black = M(0x1c1c1e), azMat = M(0xffffff, { map: T.azulejo });
 
 // A run of base cabinets, in a frame where the wall is at z=0 and the room is +z.
@@ -18,7 +19,7 @@ function counter(b, x0, x1, depth = 0.62) {
     b.box(dw * 0.9, 0.15, 0.02, mat.wood2, x + dw / 2, 0.76, depth - 0.03);
     b.box(0.08, 0.02, 0.02, mat.brass, x + dw / 2, 0.7, depth - 0.01);
   }
-  b.box(w + 0.04, 0.05, depth + 0.02, mat.marble, cx, 0.865, depth / 2 - 0.01);
+  b.rbox(w + 0.04, 0.05, depth + 0.02, 0.015, mat.marble, cx, 0.865, depth / 2 - 0.01);
 }
 
 export function buildKitchen(b, parent) {
@@ -34,9 +35,9 @@ export function buildKitchen(b, parent) {
   for (const [a, c] of [[-0.25, 0.18], [0.25, 0.18], [-0.25, 0.45], [0.25, 0.45]]) b.cyl(0.1, 0.1, 0.02, 12, mat.iron, a, 0.895, c);
   b.geo(G.plane(3.6, 0.85), azMat, 0, 1.33, 0.005);                                     // tiles
   // plaster hood with a wooden mantel beam
-  b.geo(hoodGeo, mat.plaster, 0, 2.3, 0.35, { sx: 1.25, sz: 0.55 });
+  b.geo(hoodGeo, mat.plaster, 0, 2.3, 0.3, { sx: 0.78, sz: 0.4 });
   b.box(0.75, CEIL - 2.8, 0.55, mat.plaster, 0, (CEIL + 2.8) / 2, 0.27);
-  b.box(1.9, 0.18, 0.72, mat.wood, 0, 1.82, 0.38);
+  b.rbox(1.9, 0.18, 0.72, 0.04, mat.wood, 0, 1.82, 0.38);
   for (let k = 0; k < 6; k++) jar(b, -0.75 + k * 0.3, 1.91, 0.45, 0.32 + (k % 3) * 0.06, [mat.ceramic, mat.terra, M(0x2a4f97)][k % 3]);
   // copper pots on the stove and on a rail
   b.lathe([[0, 0], [0.13, 0], [0.14, 0.16], [0.15, 0.17]], mat.copper, 0.25, 0.9, 0.45, 1, { seg: 16 });

@@ -56,15 +56,18 @@ export function buildPatio(b, parent) {
   // ---- lounge on the lower terrace, facing the view ----
   for (const [x, ry] of [[-20.2, 0.25], [-17.6, -0.25]]) {
     b.push(x, LOW, 7.4, ry);
-    b.box(0.85, 0.12, 0.85, mat.oak, 0, 0.2, 0);
-    for (const s of [-1, 1]) { b.box(0.08, 0.6, 0.85, mat.oak, s * 0.42, 0.3, 0); b.box(0.06, 0.3, 0.06, mat.oak, s * 0.42, 0.15, 0.38); }
-    b.box(0.75, 0.14, 0.75, cream, 0, 0.33, 0.02);
-    b.box(0.75, 0.6, 0.14, cream, 0, 0.62, -0.38, { rx: -0.18 });
-    b.geo(G.box(0.4, 0.32, 0.1), orange, 0.1, 0.55, -0.25, { rx: -0.3, rz: 0.2 });
+    b.rbox(0.85, 0.1, 0.85, 0.03, mat.oak, 0, 0.2, 0);
+    for (const s of [-1, 1]) {
+      b.rbox(0.07, 0.09, 0.9, 0.03, mat.oak, s * 0.42, 0.6, 0.02);                       // armrest
+      for (const c of [-0.36, 0.38]) b.geo(G.leg(1), mat.oak, s * 0.42, 0, c, { sx: 0.03, sy: 0.6, sz: 0.03 });
+    }
+    b.rbox(0.75, 0.15, 0.76, 0.06, cream, 0, 0.33, 0.02);
+    b.geo(G.bent(0.75, 0.6, 0.15, -0.05), cream, 0, 0.64, -0.36, { rx: -0.18 });
+    b.geo(G.rbox(0.4, 0.32, 0.12, 0.055), orange, 0.1, 0.57, -0.22, { rx: -0.3, rz: 0.2 });
     b.pop();
   }
-  b.box(0.9, 0.06, 0.6, mat.oak, -18.9, LOW + 0.39, 8.5); b.box(0.75, 0.36, 0.45, mat.wood2, -18.9, LOW + 0.18, 8.5);   // low table
-  bowl(b, -18.9, LOW + 0.42, 8.5, 1.0, mat.terra);
+  b.push(0, LOW, 0); table(b, -18.9, 8.5, 0.95, 0.62, 0.42, mat.oak, 0, { oval: true }); b.pop();   // low table
+  bowl(b, -19.1, LOW + 0.42, 8.45, 1.0, mat.terra);
   block.push({ x0: -21, x1: -16.8, z0: 6.8, z1: 9 });
 
   // ---- pots, olive and lemon trees ----

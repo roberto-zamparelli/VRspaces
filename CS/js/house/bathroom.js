@@ -22,17 +22,17 @@ export function buildBathroom(b) {
   b.geo(new THREE.TorusGeometry(0.1, 0.014, 6, 12, Math.PI), mat.brass, 11.5, 0.96, -0.62, { ry: Math.PI / 2 });
   block.push({ x0: 10.6, x1: 12.4, z0: -1.55, z1: -0.2 });
   // stool with a candle and a folded towel
-  table(b, 10.25, -1.35, 0.38, 0.38, 0.5, mat.wood2);
-  b.box(0.3, 0.05, 0.22, mat.white, 10.25, 0.53, -1.35);
-  b.cyl(0.035, 0.035, 0.08, 10, M(0xf3e6c4, { emissive: 0x5a4a20 }), 10.25, 0.6, -1.35);
+  table(b, 10.25, -1.35, 0.4, 0.4, 0.5, mat.wood2, 0, { oval: true });
+  b.rbox(0.28, 0.05, 0.2, 0.02, mat.white, 10.22, 0.525, -1.38);
+  b.cyl(0.035, 0.035, 0.08, 14, mat.candle, 10.35, 0.54, -1.22); b.geo(G.sphere(0.012, 8, 6), mat.glow, 10.35, 0.595, -1.22, { sy: 1.7 });
   block.push({ x0: 10.0, x1: 10.5, z0: -1.6, z1: -1.1 });
 
   // ---- vanity, basin, arched mirror, sconces (gallery wall) ----
   const back = r.z0 + 0.11;
   b.push(12.8, 0, back, 0);
-  b.box(1.6, 0.8, 0.55, pale, 0, 0.42, 0.28);
+  b.rbox(1.6, 0.8, 0.55, 0.03, pale, 0, 0.42, 0.28);
   for (const x of [-0.55, 0, 0.55]) for (const y of [0.25, 0.6]) { b.box(0.48, 0.28, 0.02, M(0xe6ddca), x, y, 0.56); b.geo(G.sphere(0.02, 6, 4), mat.brass, x, y, 0.58); }
-  b.box(1.66, 0.05, 0.6, mat.marble, 0, 0.845, 0.3);
+  b.rbox(1.66, 0.05, 0.6, 0.02, mat.marble, 0, 0.845, 0.3);
   b.lathe([[0, 0], [0.12, 0.0], [0.2, 0.1], [0.22, 0.12]], enamel, 0, 0.75, 0.32, 1, { seg: 18 });
   b.cyl(0.014, 0.014, 0.25, 6, mat.brass, 0, 1.0, 0.1); b.box(0.02, 0.02, 0.14, mat.brass, 0, 1.12, 0.16);
   for (const s of [-1, 1]) b.cyl(0.02, 0.02, 0.06, 8, mat.brass, s * 0.09, 0.9, 0.1);

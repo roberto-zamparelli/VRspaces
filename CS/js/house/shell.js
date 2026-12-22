@@ -6,7 +6,7 @@ import { mat, slab, wall, leaves, shutters } from './kit.js';
 
 export const WALL_H = 3.6, CEIL = 3.45, T_EXT = 0.4, T_INT = 0.22;
 export const XW = 14, XE = -11, ZF = 0, ZM = -6, ZB = -9.2, ZT = 2.8;   // walls and terrace edge
-export const POOL = { x0: -4.75, x1: -2.5, z0: -4.3, z1: -0.9, depth: 1.1 };
+export const POOL = { x0: -4.75, x1: -2.5, z0: -4.3, z1: -0.9, depth: 1.45 };
 export const ROOMS = {
   bathroom: { x0: 9, x1: XW, z0: ZM, z1: ZF },
   bedroom: { x0: 3, x1: 9, z0: ZM, z1: ZF },
@@ -46,7 +46,13 @@ export const OPEN = {
 export function buildShell(b, parent) {
   const walls = {};
   // ---- plinth and floors ----
-  slab(b, mat.stone, XE - 0.4, -7, ZB - 0.4, XW + 0.4, -0.02, ZT);          // stone base under house + terrace
+  // stone base under house + terrace, open above the sunken pool
+  const Pb = -POOL.depth - 0.06, X0 = XE - 0.4, X1 = XW + 0.4, Z0 = ZB - 0.4;
+  slab(b, mat.stone, X0, -7, Z0, X1, Pb, ZT);
+  slab(b, mat.stone, X0, Pb, Z0, X1, -0.02, POOL.z0);
+  slab(b, mat.stone, X0, Pb, POOL.z1, X1, -0.02, ZT);
+  slab(b, mat.stone, X0, Pb, POOL.z0, POOL.x0, -0.02, POOL.z1);
+  slab(b, mat.stone, POOL.x1, Pb, POOL.z0, X1, -0.02, POOL.z1);
   slab(b, mat.flag, XE - 0.2, -0.04, ZF + 0.2, XW + 0.2, 0.0, ZT);           // terrace paving
   for (const [k, m] of [['bathroom', mat.lime], ['bedroom', mat.cotto], ['kitchen', mat.cotto], ['gallery', mat.lime]]) {
     const r = ROOMS[k]; slab(b, m, r.x0, -0.04, r.z0, r.x1, 0.005, r.z1);

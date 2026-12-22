@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Una casa a Formentor</title>
-<meta name="claude:search" content="Scena 3D in WebXR: una casa mediterranea a più stanze (galleria-biblioteca, cucina con azulejos, soggiorno con piscina interna, camera, bagno, patio con pergolato) sopra la costa di Formentor a Maiorca, con il terreno reale della penisola, il mare animato, barche, gabbiani e pini. Si esplora con mouse e tastiera o con un visore VR.">
+<meta name="claude:search" content="Scena 3D in WebXR, con cielo, sole, luna e meteo reali di Formentor: una casa mediterranea a più stanze (galleria-biblioteca, cucina con azulejos, soggiorno con piscina interna, camera, bagno, patio con pergolato) sopra la costa di Formentor a Maiorca, con il terreno reale della penisola, il mare animato, barche, gabbiani e pini. Si esplora con mouse e tastiera o con un visore VR.">
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#dfe3e3;font:15px/1.45 system-ui,-apple-system,sans-serif;color:#1d2b33}
 canvas{display:block;touch-action:none}
@@ -17,7 +17,15 @@ canvas{display:block;touch-action:none}
 #where{font-weight:600}
 #rooms{margin:4px 0 4px}
 #credit{font-size:11.5px;color:#5a6670;margin:4px 0 0}
-#hud.min p,#hud.min #snd,#hud.min #rooms{display:none}
+#hud.min p,#hud.min #snd,#hud.min #rooms,#hud.min #skyctl{display:none}
+#hud.min #meteo{display:block}
+#meteo{font-size:13px;color:#2c3d47}
+#skyctl{margin:2px 0 6px;font-size:13.5px}
+#skyctl .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 4px}
+#skyctl input[type=range]{flex:1;min-width:120px;accent-color:#1f5f8b}
+#skyctl select{font:inherit;font-size:14px;min-height:34px;border-radius:8px;border:1px solid #b9b2a2;background:#fffdf7;padding:3px 6px}
+#skyctl #oraPick button{min-height:30px;padding:3px 8px;font-size:13px;margin:0 4px 4px 0}
+#oraVal{font-variant-numeric:tabular-nums;min-width:3em}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -28,8 +36,14 @@ canvas{display:block;touch-action:none}
   <p id="where" aria-live="polite"></p>
   <p>Trascina per guardarti intorno; WASD o frecce per camminare (Maiusc per correre, Q/E per girarti). Con il Quest 3: <b>Enter VR</b> in basso, stick sinistro per camminare, stick destro per girarti, A/X stanza successiva, B/Y precedente.</p>
   <div id="rooms" role="group" aria-label="Vai a una stanza"></div>
+  <p id="meteo" aria-live="off"></p>
+  <div id="skyctl">
+    <div class="row"><label for="ora">Ora</label><input id="ora" type="range" min="0" max="1439" step="5" aria-describedby="oraVal"><span id="oraVal"></span><button id="oraReal" class="alt" type="button">Ora reale</button></div>
+    <div id="oraPick" role="group" aria-label="Momenti di oggi"><button class="alt" type="button" data-k="alba">Alba</button><button class="alt" type="button" data-k="mezzogiorno">Mezzogiorno</button><button class="alt" type="button" data-k="tramonto">Tramonto</button><button class="alt" type="button" data-k="sera">Sera</button><button class="alt" type="button" data-k="notte">Notte</button></div>
+    <div class="row"><label for="meteoSel">Meteo</label><select id="meteoSel"><option value="">reale (Open-Meteo)</option></select></div>
+  </div>
   <button id="snd" type="button">Suono del mare: off</button><button id="hide" class="alt" type="button">Riduci</button>
-  <p id="credit">Terreno: Mapzen / AWS Terrain Tiles (SRTM, EU-DEM e altre fonti).</p>
+  <p id="credit">Terreno: Mapzen / AWS Terrain Tiles (SRTM, EU-DEM e altre fonti). Meteo: <a href="https://open-meteo.com/">Open-Meteo.com</a> (CC BY 4.0).</p>
 </div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module" src="js/main.js"></script>

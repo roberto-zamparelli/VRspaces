@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { M, G, rnd, v2, U } from '../core.js';
 import * as T from '../textures.js';
+import { bookMat, bookGeo, nextCell, featuredCell, coverMat } from '../books.js';
 
 T.stoneWall.repeat.set(0.5, 0.5);
 T.cotto.repeat.setScalar(1 / 1.4);
@@ -35,7 +36,8 @@ export const mat = {
   leaf2: M(0x3d6a35),
   olive: M(0x8a9a5b),
   lemon: M(0xf2d43a),
-  glow: M(0xfff1cf, { emissive: 0xffd9a0 }),
+  glow: M(0xfff1cf, { emissive: 0xffd9a0 }),          // lamp shades, candles, bulbs: brightened at night
+  candle: M(0xf3e6c4),
   glass: new THREE.MeshLambertMaterial({ color: 0xcfe6ee, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }),
   shutter: M(0xffffff, { map: T.shutter }),
 };
@@ -118,28 +120,55 @@ export function pottedTree(b, x, z, s = 1, fruit = false) {
   if (fruit) for (let i = 0; i < 9; i++) b.geo(G.ico(0.055, 0), mat.lemon, x + (rnd() - 0.5) * 0.8 * s, (1.4 + rnd() * 0.5) * s, z + (rnd() - 0.5) * 0.7 * s);
 }
 
+// Turned leg standing on y0, height h, max radius r (kind 0 = baluster, 1 = tapered).
+export function leg(b, m, x, y0, z, h, r = 0.035, kind = 0) { b.geo(G.leg(kind), m, x, y0, z, { sx: r, sy: h, sz: r }); }
+
+// Ladder-back chair: turned legs, curved slats, finials; facing +z.
 export function chair(b, x, z, ry, m = mat.wood2, seat = null) {
   b.push(x, 0, z, ry);
-  b.box(0.44, 0.05, 0.44, seat || m, 0, 0.46, 0);
-  for (const [a, c] of [[-0.19, -0.19], [0.19, -0.19], [-0.19, 0.19], [0.19, 0.19]]) b.box(0.04, 0.46, 0.04, m, a, 0.23, c);
-  b.box(0.04, 0.55, 0.04, m, -0.19, 0.74, -0.19); b.box(0.04, 0.55, 0.04, m, 0.19, 0.74, -0.19);
-  for (const y of [0.68, 0.84, 0.98]) b.box(0.38, 0.05, 0.025, m, 0, y, -0.19);
+  b.rbox(0.46, 0.045, 0.44, 0.02, m, 0, 0.455, 0.01);
+  if (seat) b.rbox(0.42, 0.05, 0.4, 0.022, seat, 0, 0.495, 0.02);
+  for (const a of [-0.19, 0.19]) {
+    leg(b, m, a, 0, 0.19, 0.44, 0.026);
+    leg(b, m, a, 0, -0.19, 1.02, 0.024, 1);
+    b.geo(G.sphere(0.03, 12, 8), m, a, 1.05, -0.19);
+  }
+  for (const [y, h] of [[0.66, 0.045], [0.8, 0.05], [0.95, 0.07]]) b.geo(G.bent(0.38, h, 0.018, -0.035), m, 0, y, -0.19);
+  for (const zz of [0.19, -0.19]) b.cyl(0.011, 0.011, 0.38, 8, m, 0, 0.16, zz, { rz: Math.PI / 2 });
+  for (const a of [-0.19, 0.19]) b.cyl(0.011, 0.011, 0.38, 8, m, a, 0.2, 0, { rx: Math.PI / 2 });
   b.pop();
 }
-// Wrought-iron chair with a cushion.
+
+// Wrought iron: curved legs, scrolled back, seat ring.
+const ironLeg = new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(0, 0, 0.07), new THREE.Vector3(0, 0.2, -0.04), new THREE.Vector3(0, 0.46, 0)), 10, 0.012, 6);
+const ironBack = new THREE.TubeGeometry(new THREE.CubicBezierCurve3(new THREE.Vector3(0, 0.46, 0), new THREE.Vector3(0, 0.7, -0.02), new THREE.Vector3(0, 0.85, -0.08), new THREE.Vector3(0, 1.0, -0.06)), 12, 0.012, 6);
+const ironRing = new THREE.TorusGeometry(0.215, 0.012, 6, 32).rotateX(Math.PI / 2);
+const ironTop = new THREE.TorusGeometry(0.23, 0.013, 6, 20, Math.PI);
+const scroll = new THREE.TorusGeometry(0.055, 0.008, 5, 16, Math.PI * 1.6);
 export function ironChair(b, x, z, ry, cushion) {
   b.push(x, 0, z, ry);
-  b.box(0.46, 0.05, 0.46, cushion, 0, 0.47, 0);
-  for (const [a, c] of [[-0.21, -0.21], [0.21, -0.21], [-0.21, 0.21], [0.21, 0.21]]) b.box(0.025, 0.45, 0.025, mat.iron, a, 0.225, c);
-  for (let i = 0; i < 5; i++) b.box(0.02, 0.5, 0.02, mat.iron, -0.2 + i * 0.1, 0.72, -0.22);
-  b.box(0.46, 0.025, 0.025, mat.iron, 0, 0.97, -0.22); b.box(0.46, 0.025, 0.025, mat.iron, 0, 0.47, -0.22);
+  b.rbox(0.44, 0.07, 0.44, 0.032, cushion, 0, 0.5, 0.01);
+  b.geo(ironRing, mat.iron, 0, 0.46, 0);
+  for (const [a, c] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.geo(ironLeg, mat.iron, a * 0.17, 0, c * 0.17, { ry: Math.atan2(a, c) });
+  for (const a of [-0.2, 0.2]) b.geo(ironBack, mat.iron, a, 0, -0.2);
+  b.geo(ironTop, mat.iron, 0, 0.77, -0.27, { sy: 0.8 });
+  for (const [a, f] of [[-0.09, 1], [0.09, -1]]) b.geo(scroll, mat.iron, a, 0.74, -0.255, { sx: f, rz: f * 0.3 });
+  b.geo(scroll, mat.iron, 0, 0.6, -0.23, { rz: Math.PI });
   b.pop();
 }
-export function table(b, x, z, w, d, h, m = mat.oak, ry = 0) {
+// Table with a rounded top (or an oval one), turned legs and aprons.
+export function table(b, x, z, w, d, h, m = mat.oak, ry = 0, { oval = false } = {}) {
   b.push(x, 0, z, ry);
-  b.box(w, 0.06, d, m, 0, h - 0.03, 0);
-  for (const [a, c] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.box(0.07, h - 0.06, 0.07, m, a * (w / 2 - 0.08), (h - 0.06) / 2, c * (d / 2 - 0.08));
-  b.box(w - 0.2, 0.08, 0.03, m, 0, h - 0.1, d / 2 - 0.08); b.box(w - 0.2, 0.08, 0.03, m, 0, h - 0.1, -d / 2 + 0.08);
+  const r = Math.min(0.045, w * 0.05);
+  if (oval) {
+    b.geo(G.cyl(0.5, 0.5, 0.05, 40), m, 0, h - 0.025, 0, { sx: w, sz: d });
+    for (const [a, c] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) leg(b, m, a * w * 0.3, 0, c * d * 0.3, h - 0.05, r);
+  } else {
+    b.rbox(w, 0.06, d, 0.022, m, 0, h - 0.03, 0);
+    for (const [a, c] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) leg(b, m, a * (w / 2 - 0.09), 0, c * (d / 2 - 0.09), h - 0.06, r);
+    b.box(w - 0.24, 0.08, 0.025, m, 0, h - 0.1, d / 2 - 0.09); b.box(w - 0.24, 0.08, 0.025, m, 0, h - 0.1, -d / 2 + 0.09);
+    b.box(0.025, 0.08, d - 0.24, m, w / 2 - 0.09, h - 0.1, 0); b.box(0.025, 0.08, d - 0.24, m, -w / 2 + 0.09, h - 0.1, 0);
+  }
   b.pop();
 }
 export function rugAt(b, texture, x, z, w, d, ry = 0, y = 0.012) {
@@ -175,16 +204,67 @@ export function lantern(b, x, z, top, drop = 1.0) {
   b.cyl(0.05, 0.05, 0.18, 8, mat.glow, x, y - 0.05, z);
 }
 // Books on a shelf from x0 to x1 (along local x) at height y, spines facing +z.
+// Most carry real titles (see books.js); 'force' puts the named featured books at the start of the row.
 const bookMats = [0x2c4a6e, 0x7b2c24, 0x2f5a3c, 0x6b4a33, 0xcbb994, 0x1f2f45, 0x8c6a2f, 0xe8e0cc].map(c => M(c));
-export function books(b, x0, x1, y, z, depth = 0.22) {
+export function books(b, x0, x1, y, z, depth = 0.22, force = []) {
   let x = x0;
+  const queue = force.map(featuredCell);
   while (x < x1 - 0.04) {
-    if (rnd() < 0.08) { x += 0.12; continue; }
-    const w = 0.025 + rnd() * 0.035, h = 0.2 + rnd() * 0.12;
+    if (!queue.length && rnd() < 0.06) { x += 0.1; continue; }
+    const cell = queue.length ? queue.shift() : rnd() < 0.72 ? nextCell() : -1;
+    const w = cell >= 0 ? 0.03 + rnd() * 0.028 : 0.022 + rnd() * 0.03, h = 0.21 + rnd() * 0.1, dd = depth * (0.82 + rnd() * 0.18);
     if (x + w > x1) break;
-    b.box(w, h, depth * (0.8 + rnd() * 0.2), bookMats[Math.floor(rnd() * bookMats.length)], x + w / 2, y + h / 2, z);
+    if (cell >= 0) b.geo(bookGeo(w, h, dd, cell), bookMat, x + w / 2, y + h / 2, z);
+    else b.box(w, h, dd, bookMats[Math.floor(rnd() * bookMats.length)], x + w / 2, y + h / 2, z);
     x += w + 0.003;
   }
+}
+// One of the featured books lying flat with its cover up; (x,y,z) is the bottom centre.
+const covers = { 'Galena': coverMat('Galena', '#6e2521', '#ecd9a0'), 'Nuvole Contro': coverMat('Nuvole Contro', '#2d4f5e', '#f0e2b6') };
+export function flatBook(b, title, x, y, z, ry = 0, w = 0.16, d = 0.235, t = 0.026) {
+  b.push(x, y, z, ry - Math.PI / 2);          // at ry = 0 the cover reads upright from +z, spine on the left
+  b.geo(bookGeo(t, d, w, featuredCell(title)), bookMat, 0, t / 2, 0, { rz: Math.PI / 2 });
+  b.geo(G.plane(w * 0.98, d * 0.98), covers[title], 0, t + 0.001, 0, { rx: -Math.PI / 2, ry: Math.PI / 2, order: 'YXZ' });
+  b.pop();
+}
+
+// ---------- lights for the evening ----------
+// Candle lantern standing on a floor or parapet at (x, y, z).
+export function floorLantern(b, x, y, z, s = 1) {
+  b.push(x, y, z, 0, s);
+  b.rbox(0.24, 0.03, 0.24, 0.01, mat.iron, 0, 0.015, 0);
+  for (const [a, c] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.box(0.016, 0.34, 0.016, mat.iron, a * 0.1, 0.2, c * 0.1);
+  for (let k = 0; k < 4; k++) b.geo(G.plane(0.19, 0.32), mat.glass, Math.sin(k * Math.PI / 2) * 0.1, 0.2, Math.cos(k * Math.PI / 2) * 0.1, { ry: k * Math.PI / 2 });
+  b.cyl(0.035, 0.035, 0.11, 12, mat.candle, 0, 0.085, 0);
+  b.geo(G.sphere(0.022, 10, 8), mat.glow, 0, 0.16, 0, { sy: 1.6 });
+  b.geo(new THREE.ConeGeometry(0.17, 0.12, 4), mat.iron, 0, 0.43, 0, { ry: Math.PI / 4 });
+  b.geo(new THREE.TorusGeometry(0.04, 0.008, 5, 14), mat.iron, 0, 0.53, 0);
+  b.pop();
+}
+// Lantern on an iron bracket; the wall is at local z = 0 and the lantern hangs towards +z.
+const bracket = new THREE.TorusGeometry(0.16, 0.012, 5, 16, Math.PI / 2);
+export function wallLantern(b, x, y, z, ry) {
+  b.push(x, y, z, ry);
+  b.box(0.1, 0.18, 0.02, mat.iron, 0, 0.05, 0.01);
+  b.geo(bracket, mat.iron, 0, -0.08, 0.02, { ry: -Math.PI / 2 });
+  b.box(0.014, 0.014, 0.3, mat.iron, 0, 0.08, 0.17);
+  b.cyl(0.006, 0.006, 0.1, 4, mat.iron, 0, 0.03, 0.3);
+  const ly = -0.2;
+  b.box(0.2, 0.02, 0.2, mat.iron, 0, ly + 0.17, 0.3); b.box(0.16, 0.02, 0.16, mat.iron, 0, ly - 0.17, 0.3);
+  for (const [a, c] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.box(0.012, 0.34, 0.012, mat.iron, a * 0.085, ly, 0.3 + c * 0.085);
+  b.geo(new THREE.ConeGeometry(0.15, 0.12, 4), mat.iron, 0, ly + 0.24, 0.3, { ry: Math.PI / 4 });
+  b.cyl(0.045, 0.045, 0.16, 10, mat.glow, 0, ly - 0.03, 0.3);
+  b.pop();
+}
+// Festoon of bulbs hanging between (x0, y, z) and (x1, y, z), sagging between supports every 'span' metres.
+export function stringLights(b, x0, x1, y, z, span = 2.2, sag = 0.28) {
+  const n = Math.max(1, Math.round((x1 - x0) / span)), L = (x1 - x0) / n, pts = [];
+  for (let i = 0; i <= n * 10; i++) { const u = i / 10, f = u - Math.floor(u); pts.push([x0 + u * L, y - sag * 4 * f * (1 - f)]); }
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [ax, ay] = pts[i], [bx, by] = pts[i + 1], len = Math.hypot(bx - ax, by - ay);
+    b.cyl(0.004, 0.004, len, 3, mat.iron, (ax + bx) / 2, (ay + by) / 2, z, { rz: Math.atan2(by - ay, bx - ax) - Math.PI / 2 });
+  }
+  for (let i = 2; i < pts.length - 1; i += 4) { const [px, py] = pts[i]; b.cyl(0.008, 0.008, 0.03, 5, mat.iron, px, py - 0.02, z); b.geo(G.sphere(0.028, 10, 8), mat.glow, px, py - 0.06, z, { sy: 1.25 }); }
 }
 
 // Curtain that moves in the breeze (separate mesh, animated in the vertex shader).
@@ -194,10 +274,10 @@ export function curtain(parent, x, y, z, ry, w, h, ph, dir = -1) {
   const m = new THREE.MeshLambertMaterial({ color: 0xf6f1e6, transparent: true, opacity: 0.88, side: THREE.DoubleSide });
   const uPh = { value: ph };
   m.onBeforeCompile = s => {
-    s.uniforms.uTime = U.time; s.uniforms.uPh = uPh;
-    s.vertexShader = 'uniform float uTime;uniform float uPh;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    s.uniforms.uTime = U.time; s.uniforms.uWind = U.wind; s.uniforms.uPh = uPh;
+    s.vertexShader = 'uniform float uTime;uniform float uWind;uniform float uPh;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       float f = (${(h / 2).toFixed(2)} - position.y) / ${h.toFixed(2)};
-      float gust = 0.55 + 0.45 * sin(uTime * 0.6 + uPh);
+      float gust = (0.55 + 0.45 * sin(uTime * 0.6 + uPh)) * uWind;
       transformed.z += float(${dir}) * (gust * 0.35 * f * f + sin(position.y * 3.0 + uTime * 2.2 + uPh + position.x * 4.0) * 0.04 * f);
       transformed.z += sin(position.x * 24.0) * 0.03;`);
   };

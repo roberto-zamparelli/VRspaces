@@ -8,6 +8,7 @@ import { buildLiving } from './living.js';
 import { buildBedroom } from './bedroom.js';
 import { buildBathroom } from './bathroom.js';
 import { buildPatio } from './patio.js';
+import { buildLamps, addHouseLights } from './lamps.js';
 
 // Where each room button puts you: house-local x, z, y and heading (0 = facing the view, +z).
 export const SPAWNS = [
@@ -30,7 +31,9 @@ export function buildHouse() {
   buildShell(b, group);
   const parts = [buildGallery(b, group), buildKitchen(b, group), buildLiving(b, group), buildBedroom(b, group), buildBathroom(b, group)];
   const patio = buildPatio(b, group);
+  buildLamps(b);
   b.flush();
+  addHouseLights(group);
   const block = [...BLOCK, ...parts.flatMap(p => p.block || []), ...patio.block];
   const walk = [...WALK, ...patio.walk];
   return { group, walk, block, spawns: SPAWNS };

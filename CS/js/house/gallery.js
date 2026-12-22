@@ -23,7 +23,7 @@ export function buildGallery(b) {
     slab(b, mat.oak, x0, 0.9, inBack, x1, 3.0, inBack + 0.02);             // back panel
     for (const y of [1.3, 1.72, 2.14]) {
       b.box(1.38, 0.035, 0.38, mat.wood, x, y, zc);
-      books(b, x0 + 0.05, x1 - 0.05, y + 0.02, zc - 0.02, 0.24);
+      books(b, x0 + 0.05, x1 - 0.05, y + 0.02, zc - 0.02, 0.24, x === niches[1] && y === 1.72 ? ['Galena', 'Nuvole Contro'] : []);
     }
     books(b, x0 + 0.05, x1 - 0.4, 0.9, zc - 0.02, 0.24);
     jar(b, x1 - 0.2, 0.9, zc, 0.45, [mat.terra, mat.ceramic, M(0x3c5f8a)][Math.abs(Math.round(x)) % 3]);
