@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { M, G, rnd, v2, U } from '../core.js';
 import * as T from '../textures.js';
-import { bookMat, bookGeo, nextCell, featuredCell, coverMat } from '../books.js';
+import { bookMat, bookGeo, nextCell, featuredCell, featuredThickness, FEATURED, coverMat } from '../books.js';
 
 T.stoneWall.repeat.set(0.5, 0.5);
 T.cotto.repeat.setScalar(1 / 1.4);
@@ -212,7 +212,7 @@ export function books(b, x0, x1, y, z, depth = 0.22, force = []) {
   while (x < x1 - 0.04) {
     if (!queue.length && rnd() < 0.06) { x += 0.1; continue; }
     const cell = queue.length ? queue.shift() : rnd() < 0.72 ? nextCell() : -1;
-    const w = cell >= 0 ? 0.03 + rnd() * 0.028 : 0.022 + rnd() * 0.03, h = 0.21 + rnd() * 0.1, dd = depth * (0.82 + rnd() * 0.18);
+    const w = cell >= 0 && cell < FEATURED.length ? FEATURED[cell][2] : cell >= 0 ? 0.03 + rnd() * 0.028 : 0.022 + rnd() * 0.03, h = 0.21 + rnd() * 0.1, dd = depth * (0.82 + rnd() * 0.18);
     if (x + w > x1) break;
     if (cell >= 0) b.geo(bookGeo(w, h, dd, cell), bookMat, x + w / 2, y + h / 2, z);
     else b.box(w, h, dd, bookMats[Math.floor(rnd() * bookMats.length)], x + w / 2, y + h / 2, z);
@@ -221,7 +221,7 @@ export function books(b, x0, x1, y, z, depth = 0.22, force = []) {
 }
 // One of the featured books lying flat with its cover up; (x,y,z) is the bottom centre.
 const covers = { 'Galena': coverMat('Galena', '#6e2521', '#ecd9a0'), 'Nuvole Contro': coverMat('Nuvole Contro', '#2d4f5e', '#f0e2b6') };
-export function flatBook(b, title, x, y, z, ry = 0, w = 0.16, d = 0.235, t = 0.026) {
+export function flatBook(b, title, x, y, z, ry = 0, w = 0.16, d = 0.235, t = featuredThickness(title)) {
   b.push(x, y, z, ry - Math.PI / 2);          // at ry = 0 the cover reads upright from +z, spine on the left
   b.geo(bookGeo(t, d, w, featuredCell(title)), bookMat, 0, t / 2, 0, { rz: Math.PI / 2 });
   b.geo(G.plane(w * 0.98, d * 0.98), covers[title], 0, t + 0.001, 0, { rx: -Math.PI / 2, ry: Math.PI / 2, order: 'YXZ' });

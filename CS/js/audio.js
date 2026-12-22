@@ -22,9 +22,10 @@ export async function toggleSound() {
     let last = 0;
     for (let i = 0; i < len; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5 * Math.min(1, i / fade, (len - i) / fade); }
     const src = ac.createBufferSource(); src.buffer = buf; src.loop = true;
-    lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 650;
-    gain = ac.createGain(); gain.gain.value = 0.3;
-    const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = 0.11; lg.gain.value = 0.2;
+    lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420;
+    gain = ac.createGain(); gain.gain.value = 0.09;
+    // the sea is far below: a soft, low swell (the LFO swing stays smaller than the base level)
+    const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = 0.11; lg.gain.value = 0.03;
     lfo.connect(lg).connect(gain.gain); src.connect(lp).connect(gain).connect(ac.destination);
     src.start(); lfo.start(); nextCry = ac.currentTime + 3;
     setOutdoor(outdoor);
@@ -36,8 +37,8 @@ export function setOutdoor(v) {
   outdoor = v;
   if (!ac) return;
   const t = ac.currentTime;
-  lp.frequency.setTargetAtTime(v ? 650 : 280, t, 0.6);
-  gain.gain.setTargetAtTime(v ? 0.3 : 0.14, t, 0.6);
+  lp.frequency.setTargetAtTime(v ? 420 : 240, t, 0.6);
+  gain.gain.setTargetAtTime(v ? 0.09 : 0.04, t, 0.6);
 }
 
 export function updateSound() {

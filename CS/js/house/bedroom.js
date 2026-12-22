@@ -51,7 +51,7 @@ export function buildBedroom(b, parent) {
   }
   lamp(b, -1.32, 0.62, 0.15); lamp(b, 1.27, 0.62, 0.16);
   books(b, 1.1, 1.3, 0.62, 0.35, 0.2);
-  flatBook(b, 'Nuvole Contro', -1.22, 0.618, 0.36, 0.3, 0.13, 0.19, 0.022);
+  flatBook(b, 'Nuvole Contro', -1.22, 0.618, 0.36, 0.3, 0.13, 0.19);
   b.pop();
   painting(b, T.painting(0), wx + 0.03, 2.25, -3.0, Math.PI / 2, 1.3, 0.85);
   painting(b, T.painting(3), 7.6, 1.95, r.z0 + 0.14, 0, 0.45, 0.35);

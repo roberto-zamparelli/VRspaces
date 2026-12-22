@@ -3,7 +3,9 @@
 import * as THREE from 'three';
 import { rnd } from './core.js';
 
-export const FEATURED = [['Galena', ''], ['Nuvole Contro', '']];
+// [title, author, spine thickness in m]: Galena is slender, Nuvole Contro four times as thick.
+export const FEATURED = [['Galena', '', 0.012], ['Nuvole Contro', '', 0.048]];
+export const featuredThickness = name => FEATURED.find(f => f[0] === name)[2];
 
 const TITLES = [
   // Italian poetry
